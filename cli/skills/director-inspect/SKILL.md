@@ -120,6 +120,8 @@ Per engagement:
   place to get a URL you can click. Absent entirely when the engagement has
   reported none — an engagement that has produced nothing looks like one that
   has produced nothing.
+- `model` — the model its task asked for. Absent when the harness was left to its
+  own default, in which case director does not know which model that is.
 - `open_asks` — the identifiers of the questions it is waiting on. Identifiers
   only. There is **no** `pending_ask` object and no question text anywhere in
   `status --json`; see *Answering questions* below.

@@ -189,6 +189,11 @@ type SpawnRequest struct {
 	// an adapter that cannot enforce a denial must fail this call rather than
 	// run the agent unrestricted.
 	Allow []Capability
+	// Model is which model to run, in whatever spelling this harness takes. It
+	// is opaque to the core. Empty means the harness's own default, and an
+	// adapter must then ask for nothing. It is only ever set for an adapter
+	// that declares ModelSelector.
+	Model string `json:"Model,omitempty"`
 	// Env is injected into the agent's process so it can call back. Without it
 	// the agent has no way to report progress or ask a question.
 	Env map[string]string
@@ -216,6 +221,11 @@ type SpawnResult struct {
 type SendRequest struct {
 	Ref  string
 	Text string
+	// Model is what the conversation was spawned on, empty when nothing was
+	// chosen. It is for a harness whose send starts a new process, which would
+	// otherwise answer on its default model; one that reaches the running
+	// conversation ignores it.
+	Model string `json:"Model,omitempty"`
 }
 
 // StopMode selects how an engagement is stopped. Both modes leave the
@@ -359,6 +369,10 @@ type ResumeRequest struct {
 	// for the result, because a fork is a new engagement and not a mutation.
 	Fork bool
 	Env  map[string]string
+	// Model is what the conversation was spawned on, empty when nothing was
+	// chosen. A reopened conversation is a new process, so without this it
+	// could come back on a different model.
+	Model string `json:"Model,omitempty"`
 }
 
 // SkillInstaller is the ability to say where director's skills belong for one
@@ -533,6 +547,7 @@ func namesLocked() []string {
 type Capabilities struct {
 	Read   bool `json:"read"`
 	Resume bool `json:"resume"`
+	Models bool `json:"models"`
 }
 
 // CapabilitiesOf probes the optional interfaces an adapter satisfies.
@@ -544,6 +559,7 @@ func CapabilitiesOf(adapter Adapter) Capabilities {
 	if _, ok := adapter.(Resumer); ok {
 		found.Resume = true
 	}
+	found.Models = SelectsModel(adapter) == nil
 	return found
 }
 

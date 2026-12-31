@@ -245,6 +245,7 @@ func parseTranscriptTime(value string) time.Time {
 func (a *Adapter) Resume(ctx context.Context, req harness.ResumeRequest) (harness.SpawnResult, error) {
 	ref := req.Ref
 	args := []string{"--print", "--resume", req.Ref, "--output-format", "text"}
+	args = append(args, modelArgs(req.Model)...)
 
 	if req.Fork {
 		minted, err := newUUID()

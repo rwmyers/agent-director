@@ -66,6 +66,17 @@ prefer a headless one for work nobody will be watching.
 harnesses afterwards, so if you are unsure which the person wants, ask before
 spawning rather than after.
 
+## Models
+
+A task type may name the model it runs on, for any harness (`model`) or for one
+(`model.<harness>`). `director tasks` shows it. There is no spawn flag for it:
+the person chose it in the workflow, so pick the task type and let it decide.
+
+If a spawn is refused because the harness cannot choose a model, or the harness
+rejects the model's name, tell the person. Do not edit the workflow or switch
+harness to get past it. If the spawn says it is using a harness's default model,
+the task names models only for other harnesses; mention that too.
+
 ## Naming
 
 `--title` is what *you* see in `director status`. `--name` is what the *harness*

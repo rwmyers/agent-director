@@ -518,6 +518,20 @@ func slugify(value string) string {
 	return strings.TrimRight(string(out), "-_")
 }
 
+// SelectsModel reports whether the agent this adapter launches can be given a
+// model.
+//
+// The same rule as Permits: a model is a flag on the agent's own command line,
+// and for a kind whose flags are not understood there is no honest way to pass
+// one.
+func (a *Adapter) SelectsModel() error {
+	if a.kind() != defaultKind {
+		return fmt.Errorf("%s cannot choose a model for agent kind %q: it launches that agent as a command and does not know its flags",
+			Name, a.kind())
+	}
+	return nil
+}
+
 // agentArgs builds the command line for the agent herdr launches.
 func (a *Adapter) agentArgs(req harness.SpawnRequest) []string {
 	if a.kind() != defaultKind {
@@ -526,6 +540,9 @@ func (a *Adapter) agentArgs(req harness.SpawnRequest) []string {
 	var args []string
 	if req.Name != "" {
 		args = append(args, "--name", req.Name)
+	}
+	if req.Model != "" {
+		args = append(args, "--model", req.Model)
 	}
 	if tools := claudeTools(req.Allow); len(tools) > 0 {
 		args = append(args, "--allowedTools", strings.Join(tools, " "))

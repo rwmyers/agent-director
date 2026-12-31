@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -67,6 +68,12 @@ spawn prints where it put the agent.`,
 			// the configuration. Said out loud, because otherwise the only way to
 			// find out why an engagement landed somewhere unexpected is to guess.
 			if note := engagement.Detail["placement"]; note != "" {
+				fmt.Printf("  %s\n", note)
+			}
+			if engagement.Model != "" {
+				fmt.Printf("  model %s\n", engagement.Model)
+			}
+			if note := engagement.Detail["model_note"]; note != "" {
 				fmt.Printf("  %s\n", note)
 			}
 			return nil
@@ -224,15 +231,28 @@ found are printed, and the ones that were not are named in the error.`,
 func printEngagements(engagements []*director.Engagement, asks []*director.Ask) {
 	now := time.Now()
 	out := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	_ = writeRow(out, "ID\tHEALTH\tLIFECYCLE\tPROGRESS\tSILENT\tMATERIALS\tTITLE\n")
+	// The model column appears only when something was given one, so a fleet
+	// that never chooses models keeps the table it had.
+	models := slices.ContainsFunc(engagements, func(e *director.Engagement) bool { return e.Model != "" })
+	modelCell := func(value string) string {
+		if !models {
+			return ""
+		}
+		return value + "\t"
+	}
+	_ = writeRow(out, "ID\tHEALTH\tLIFECYCLE\tPROGRESS\tSILENT\t%sMATERIALS\tTITLE\n", modelCell("MODEL"))
 	for _, engagement := range engagements {
 		progress := engagement.Progress
 		if progress == "" {
 			progress = "-"
 		}
-		_ = writeRow(out, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		model := engagement.Model
+		if model == "" {
+			model = "-"
+		}
+		_ = writeRow(out, "%s\t%s\t%s\t%s\t%s\t%s%s\t%s\n",
 			engagement.ID, engagement.Health, engagement.Lifecycle,
-			progress, short(engagement.SilentFor(now)),
+			progress, short(engagement.SilentFor(now)), modelCell(model),
 			materialsCell(engagement.Materials), engagement.Title)
 	}
 	_ = out.Flush()

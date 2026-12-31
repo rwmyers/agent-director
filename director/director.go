@@ -475,6 +475,17 @@ func (d *Director) Spawn(ctx context.Context, opts SpawnOptions) (*Engagement, e
 		return nil, fmt.Errorf("task %q requires permission scope %q: %w", task.Name, permission.Name, err)
 	}
 
+	// The same reasoning for a model: an agent quietly running on a different
+	// one than the workflow names is indistinguishable from one that is not.
+	model := task.ModelFor(adapter.Name())
+	if model != "" {
+		if err := harness.SelectsModel(adapter); err != nil {
+			return nil, fmt.Errorf("task %q asks for model %q: %w. "+
+				"Set `model.%s =` with no value to use its default model there, or place the task on another harness",
+				task.Name, model, err, adapter.Name())
+		}
+	}
+
 	// Where the agent starts is not a caller's to choose. It is this process's
 	// working directory, and nothing else.
 	//
@@ -520,6 +531,7 @@ func (d *Director) Spawn(ctx context.Context, opts SpawnOptions) (*Engagement, e
 		Title:     title,
 		Name:      name,
 		Dir:       dir,
+		Model:     model,
 		StartedAt: d.now(),
 		Token:     token,
 		Detail:    map[string]string{},
@@ -529,6 +541,9 @@ func (d *Director) Spawn(ctx context.Context, opts SpawnOptions) (*Engagement, e
 	// engagement found in a pane a week later can still say why it is there.
 	if place.note != "" {
 		engagement.Detail["placement"] = place.note
+	}
+	if note := task.modelNote(adapter.Name()); note != "" {
+		engagement.Detail["model_note"] = note
 	}
 
 	if err := d.mutate(func(state *State) error {
@@ -545,6 +560,7 @@ func (d *Director) Spawn(ctx context.Context, opts SpawnOptions) (*Engagement, e
 		Name:   name,
 		Prompt: d.composePrompt(task, opts.Brief),
 		Allow:  permission.Allow,
+		Model:  model,
 		Env:    d.agentEnv(engagement, task),
 	})
 	if spawnErr != nil {
@@ -1052,7 +1068,7 @@ func (d *Director) Send(ctx context.Context, id, text string) error {
 	if err != nil {
 		return err
 	}
-	return adapter.Send(ctx, harness.SendRequest{Ref: engagement.Ref, Text: text})
+	return adapter.Send(ctx, harness.SendRequest{Ref: engagement.Ref, Text: text, Model: engagement.Model})
 }
 
 // NudgeText is what a nudge actually says. It asks for the one thing that

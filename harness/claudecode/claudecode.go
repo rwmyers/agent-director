@@ -376,6 +376,7 @@ func (a *Adapter) spawnArgs(ref string, req harness.SpawnRequest) []string {
 		// name is derived from the working directory and siblings collide.
 		args = append(args, "--name", req.Name)
 	}
+	args = append(args, modelArgs(req.Model)...)
 	if tools := allowedTools(req.Allow); len(tools) > 0 {
 		args = append(args, "--allowedTools", strings.Join(tools, " "))
 	}
@@ -385,6 +386,20 @@ func (a *Adapter) spawnArgs(ref string, req harness.SpawnRequest) []string {
 		args = append(args, "--permission-mode", "acceptEdits")
 	}
 	return args
+}
+
+// SelectsModel is always nil: Claude Code takes --model on every invocation.
+func (a *Adapter) SelectsModel() error { return nil }
+
+// modelArgs asks for a model, or for nothing when none was chosen, which leaves
+// Claude Code's own default in place. The name is passed through unchecked:
+// Claude Code exits at once on one it does not know, and the startup probe
+// turns that into a failed spawn.
+func modelArgs(model string) []string {
+	if model == "" {
+		return nil
+	}
+	return []string{"--model", model}
 }
 
 func envList(env map[string]string) []string {
@@ -400,10 +415,17 @@ func envList(env map[string]string) []string {
 	return out
 }
 
+// sendArgs builds the argv for Send. The model is repeated because every send
+// is a new process, which would otherwise be free to answer on another one.
+func sendArgs(req harness.SendRequest) []string {
+	args := []string{"--print", "--resume", req.Ref, "--output-format", "text"}
+	args = append(args, modelArgs(req.Model)...)
+	return append(args, req.Text)
+}
+
 // Send resumes a conversation with new text.
 func (a *Adapter) Send(ctx context.Context, req harness.SendRequest) error {
-	cmd := exec.CommandContext(ctx, a.Binary, // #nosec G204 -- binary is configured
-		"--print", "--resume", req.Ref, "--output-format", "text", req.Text)
+	cmd := exec.CommandContext(ctx, a.Binary, sendArgs(req)...) // #nosec G204 -- binary is configured
 	cmd.WaitDelay = 2 * time.Second
 	output, err := cmd.CombinedOutput()
 	if err != nil {

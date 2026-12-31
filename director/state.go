@@ -30,6 +30,10 @@ type Engagement struct {
 	// without asking the harness.
 	Name string `json:"name,omitempty"`
 	Dir  string `json:"dir"`
+	// Model is what the harness was asked to run, empty when it was left to its
+	// own default. Stored so that a later send, resume or fork stays on it even
+	// if the workflow has changed since.
+	Model string `json:"model,omitempty"`
 
 	// Lifecycle and Health are re-derived on every read and never stored.
 	Lifecycle harness.Lifecycle `json:"lifecycle"`
@@ -337,6 +341,7 @@ func LoadState(path string) (*State, error) {
 			Title:        section.Entries.Get("title"),
 			Name:         section.Entries.Get("name"),
 			Dir:          section.Entries.Get("dir"),
+			Model:        section.Entries.Get("model"),
 			Progress:     section.Entries.Get("progress"),
 			StartedAt:    parseTime(section.Entries.Get("started_at")),
 			LastReportAt: parseTime(section.Entries.Get("last_report_at")),
@@ -411,6 +416,7 @@ func (s *State) Save() error {
 		set("title", engagement.Title)
 		set("name", engagement.Name)
 		set("dir", engagement.Dir)
+		set("model", engagement.Model)
 		set("progress", engagement.Progress)
 		set("started_at", formatTime(engagement.StartedAt))
 		set("last_report_at", formatTime(engagement.LastReportAt))

@@ -175,6 +175,25 @@ this is yours to give back when asked.
 This is one bool rather than a block because there is one question. Omitting it
 means no, which is what every plugin written before this existed means.
 
+#### `models` — optional
+
+Whether you can run a conversation on a model the workflow chose.
+
+```json
+{"api_version": 1, "name": "demo", "version": "0.1.0", "enforces": [],
+ "models": true}
+```
+
+Declare it and `spawn` may carry `Model`, which you must honour. The value is
+whatever the person wrote under `model.<your name>` or `model`. director does not
+interpret it, so translate it into your harness's own flag, and fail the spawn
+if your harness does not accept it.
+
+Omit it and director refuses any spawn that chooses a model for you, because an
+agent on the wrong model looks exactly like one on the right model. Spawns that
+choose none are unaffected, so a plugin written before this existed keeps
+working as it is.
+
 ### `spawn`
 
 Start a conversation and **return as soon as it is addressable** — never when
@@ -182,6 +201,10 @@ the agent has answered. A spawn that blocked for a first turn would stall the
 director's own turn, and dispatching several things at once is the point.
 
 Request `params` carries `id`, `dir`, `title`, `name`, `prompt`, `allow`, `env`.
+
+If you declared `models` and the task chose one, `params` also has `Model`,
+spelled with a capital M. It is absent when nothing was chosen; use your
+harness's default then.
 
 ```json
 {"ref": "p7", "detail": {"pid": "1234"}}
@@ -220,7 +243,10 @@ engagement toward "stalled" rather than assuming it is fine.
 
 ### `send`, `stop`
 
-`send` takes `ref` and `text`. `stop` takes `ref` and `mode` (`end` or
+`send` takes `ref` and `text`, plus `Model` when the engagement was spawned on a
+chosen one. If your send starts a new process, pass the model again, or the
+answer may come from a different one; if it reaches the running conversation,
+ignore it. `stop` takes `ref` and `mode` (`end` or
 `interrupt`); both must leave the conversation resumable and neither may destroy
 a transcript. Refuse a mode you cannot honour rather than implementing a kill
 under a gentler name — a director told it interrupted a turn, when in fact the
