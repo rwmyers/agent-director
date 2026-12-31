@@ -188,11 +188,14 @@ that you want another:
 	if name != "" && name != adopted.Name {
 		return nil, false, fmt.Errorf(`director %s (%s) is already registered under %s, and you asked for one named %q.
 
-setup adopts the director that is here rather than renaming it. Ask outright for
-a second one if that is what you meant:
+setup adopts the director that is here rather than renaming it. To rename it:
 
-    director setup --new --name %s`,
-			adopted.DirectorID, adopted.Name, roots.Primary, name, name)
+    director rename %s %q
+
+or ask outright for a second one if that is what you meant:
+
+    director setup --new --name %q`,
+			adopted.DirectorID, adopted.Name, roots.Primary, name, adopted.DirectorID, name, name)
 	}
 	if workflowName != "" && workflowName != adopted.Workflow {
 		return nil, false, fmt.Errorf(`director %s (%s) is already registered under %s and is bound to workflow %q, not %q.
@@ -252,24 +255,8 @@ func Open(roots Roots, id string, clock Clock) (*Director, error) {
 
 	var state *State
 	if id != "" {
-		loaded, err := LoadState(statePath(roots.Primary, id))
+		loaded, err := loadDirector(roots, id)
 		if err != nil {
-			var parseErr *conf.ParseError
-			if errors.As(err, &parseErr) {
-				// The record exists and cannot be read. Say where the damage is
-				// and how to undo it; the alternative is somebody editing a
-				// state file by hand while its fleet keeps running.
-				return nil, fmt.Errorf("director %s cannot be read:\n  %v\n\n%s", id, err, repairAdvice)
-			}
-			if errors.Is(err, os.ErrNotExist) {
-				// Almost always a stale DIRECTOR_ID: a shell outlives the
-				// state file it was told about, or the root moved. Saying only
-				// "not found" leaves somebody staring at an id they exported
-				// themselves and believe in. Name what does exist, and the one
-				// command that fixes it.
-				return nil, fmt.Errorf("%w: no director %q under %s\n%s",
-					ErrNotFound, id, roots.Primary, alternatives(roots, id))
-			}
 			return nil, err
 		}
 		state = loaded
@@ -316,6 +303,36 @@ func Open(roots Roots, id string, clock Clock) (*Director, error) {
 		Names:    harness.Names,
 		InPane:   herdr.InPane,
 	}, nil
+}
+
+// loadDirector reads one director's record by identifier, explaining what to do
+// when it is missing or unreadable.
+//
+// It is the part of Open that needs nothing but the record, kept separate so
+// that an operation on the record alone does not depend on the workflow still
+// being there.
+func loadDirector(roots Roots, id string) (*State, error) {
+	state, err := LoadState(statePath(roots.Primary, id))
+	if err != nil {
+		var parseErr *conf.ParseError
+		if errors.As(err, &parseErr) {
+			// The record exists and cannot be read. Say where the damage is
+			// and how to undo it; the alternative is somebody editing a
+			// state file by hand while its fleet keeps running.
+			return nil, fmt.Errorf("director %s cannot be read:\n  %v\n\n%s", id, err, repairAdvice)
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			// Almost always a stale DIRECTOR_ID: a shell outlives the
+			// state file it was told about, or the root moved. Saying only
+			// "not found" leaves somebody staring at an id they exported
+			// themselves and believe in. Name what does exist, and the one
+			// command that fixes it.
+			return nil, fmt.Errorf("%w: no director %q under %s\n%s",
+				ErrNotFound, id, roots.Primary, alternatives(roots, id))
+		}
+		return nil, err
+	}
+	return state, nil
 }
 
 // placement is a resolved harness and, when the environment rather than the

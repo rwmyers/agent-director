@@ -257,6 +257,7 @@ directory upward, so different projects get entirely independent setups.
 ```sh
 director where            # which root won, and what each layer contributed
 director directors        # who is registered here
+director rename <id> "<new name>"   # change its label; the id stays the same
 director retire <id>      # remove one; refuses while its agents are still running
 ```
 
@@ -268,7 +269,7 @@ them deliberately and says which.
 ## Commands
 
 **Setup** — `setup` · `attach` · `where` · `workflows` · `tasks` · `directors` ·
-`retire` · `harnesses` · `skills`
+`rename` · `retire` · `harnesses` · `skills`
 
 **Directing** — `spawn` · `status` · `read` · `send` · `answer` · `nudge` ·
 `stop` · `resume` · `note`
