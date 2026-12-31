@@ -62,6 +62,10 @@ nothing in the output to show it. **Show the person the list and ask.** Then
 `director attach <id>`, or `director attach --new --name <something>` if none
 of them is yours.
 
+The name is only a label for telling directors apart. If the person wants a
+different one, `director rename <id> "<new name>"` changes it; the id, and
+everything using it, stays the same.
+
 ### If the project is not set up at all
 
 If `director attach` reports there are no workflows, this project has not been

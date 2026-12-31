@@ -257,8 +257,16 @@ directory upward, so different projects get entirely independent setups.
 ```sh
 director where            # which root won, and what each layer contributed
 director directors        # who is registered here
+director rename <id> "<new name>"   # change its label; the id stays the same
 director retire <id>      # remove one; refuses while its agents are still running
 ```
+
+A director's name is a label for people. `--name` sets it on `director setup` or
+`director attach --new` (the default is the workflow's name), and `director
+rename` changes it later, even while its agents are running: everything refers
+to a director by id, so nothing has to be re-attached or re-exported. Names are
+unique within a root. Creating a director under a name already in use adds a
+suffix (`lead-2`); renaming to one is refused.
 
 A director's state file is the only thing mapping an engagement back to its
 harness, so `retire` refuses while anything is alive rather than leaving agents
@@ -268,7 +276,7 @@ them deliberately and says which.
 ## Commands
 
 **Setup** — `setup` · `attach` · `where` · `workflows` · `tasks` · `directors` ·
-`retire` · `harnesses` · `skills`
+`rename` · `retire` · `harnesses` · `skills`
 
 **Directing** — `spawn` · `status` · `read` · `send` · `answer` · `nudge` ·
 `stop` · `resume` · `note`
