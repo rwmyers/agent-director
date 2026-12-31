@@ -261,13 +261,6 @@ director rename <id> "<new name>"   # change its label; the id stays the same
 director retire <id>      # remove one; refuses while its agents are still running
 ```
 
-A director's name is a label for people. `--name` sets it on `director setup` or
-`director attach --new` (the default is the workflow's name), and `director
-rename` changes it later, even while its agents are running: everything refers
-to a director by id, so nothing has to be re-attached or re-exported. Names are
-unique within a root. Creating a director under a name already in use adds a
-suffix (`lead-2`); renaming to one is refused.
-
 A director's state file is the only thing mapping an engagement back to its
 harness, so `retire` refuses while anything is alive rather than leaving agents
 running that nothing can reach. `--stop` ends them first; `--force` orphans
