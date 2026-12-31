@@ -203,7 +203,7 @@ func (d *Director) Resume(ctx context.Context, id string, opts ResumeOptions) (*
 	if !opts.Fork {
 		result, err := resumer.Resume(ctx, harness.ResumeRequest{
 			Ref: engagement.Ref, Dir: engagement.Dir, Prompt: prompt,
-			Env: d.agentEnv(engagement, task),
+			Env: d.agentEnv(engagement, task), Model: engagement.Model,
 		})
 		if err != nil {
 			return nil, err
@@ -242,6 +242,7 @@ func (d *Director) Resume(ctx context.Context, id string, opts ResumeOptions) (*
 		Title:     engagement.Title,
 		Name:      engagement.Name,
 		Dir:       engagement.Dir,
+		Model:     engagement.Model,
 		StartedAt: d.now(),
 		Token:     token,
 		Detail:    map[string]string{"forked_from": engagement.ID},
@@ -255,7 +256,7 @@ func (d *Director) Resume(ctx context.Context, id string, opts ResumeOptions) (*
 
 	result, err := resumer.Resume(ctx, harness.ResumeRequest{
 		Ref: engagement.Ref, Dir: engagement.Dir, Prompt: prompt, Fork: true,
-		Env: d.agentEnv(forked, task),
+		Env: d.agentEnv(forked, task), Model: engagement.Model,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("forking %s: %w", engagement.ID, err)

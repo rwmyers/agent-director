@@ -248,6 +248,11 @@ type Description struct {
 	// wrongly believes a harness will tidy up leaves slots behind, while one
 	// that wrongly believes a harness will not is exactly today's behaviour.
 	Disposes bool `json:"disposes,omitempty"`
+	// Models says this plugin honours the Model a spawn asks for. Omitting it
+	// says no, which is what a plugin written before this existed means:
+	// director then refuses a spawn that chooses a model rather than sending a
+	// field the plugin would silently ignore.
+	Models bool `json:"models,omitempty"`
 }
 
 // Hosting is the optional hosting block of a describe reply. It is how a plugin

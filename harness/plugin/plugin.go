@@ -174,6 +174,19 @@ func (a *Adapter) Dispose(ctx context.Context, req harness.DisposeRequest) error
 	return a.client.Call(ctx, VerbDispose, req, nil)
 }
 
+// SelectsModel reports whether the plugin declared that it honours a chosen
+// model. One that did not is refused rather than sent a field it would ignore.
+func (a *Adapter) SelectsModel() error {
+	description, err := a.describe()
+	if err != nil {
+		return err
+	}
+	if !description.Models {
+		return fmt.Errorf("%s does not declare that it can choose a model", a.Name())
+	}
+	return nil
+}
+
 // Enforceable reports what the plugin says it can control.
 func (a *Adapter) Enforceable() []harness.Capability {
 	description, err := a.describe()

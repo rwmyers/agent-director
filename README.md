@@ -192,6 +192,9 @@ progress    = orienting, reading, drafting, delivered
 terminal    = delivered
 report_on   = progress-change, 5m
 require_final_report = true
+# optional: per harness, or plain `model` for any
+model.claude-code = opus
+model.codex       = gpt-5-codex
 ```
 
 A workflow is **data the director reads, not an engine**. It declares no

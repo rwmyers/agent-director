@@ -147,6 +147,97 @@ type Task struct {
 	RequireFinalReport bool
 	StallAfter         time.Duration // zero means derive from ReportOn
 	Harness            string        // optional placement pin
+	// Models is which model to run, by harness name, with AnyHarness for one
+	// that is not harness-specific. The workflow's defaults are already folded
+	// in. Values are opaque: only the harness knows what they mean.
+	Models map[string]string
+}
+
+// AnyHarness is the Models key for a plain `model`, which applies on whichever
+// harness the task lands on.
+const AnyHarness = "*"
+
+// ModelFor returns the model this task runs on a harness, or "" for that
+// harness's own default.
+//
+// The name is looked up per harness because a model name means something to one
+// provider only, while where a task runs is settled at spawn: --harness and
+// herdr detection can both move it off what the workflow says.
+func (t Task) ModelFor(harnessName string) string {
+	if model, ok := t.Models[harnessName]; ok {
+		return model
+	}
+	return t.Models[AnyHarness]
+}
+
+// modelNote says when a task names models but none for where it landed.
+//
+// The spawn goes ahead on the harness's default, because naming a model for one
+// harness is not a promise about the others. But somebody who wrote a model
+// down expects it to be used, so it is said rather than left to be discovered.
+func (t Task) modelNote(harnessName string) string {
+	if _, ok := t.Models[harnessName]; ok || len(t.Models) == 0 {
+		return ""
+	}
+	if _, ok := t.Models[AnyHarness]; ok {
+		return ""
+	}
+	return fmt.Sprintf("using %s's default model: task %q names one only for %s",
+		harnessName, t.Name, strings.Join(sortedKeys(t.Models), ", "))
+}
+
+func sortedKeys(values map[string]string) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// parseModels reads `model` and `model.<harness>`.
+//
+// An empty value is kept rather than dropped, because it is how a task says
+// "this harness's own default" over something broader. A harness name this
+// binary does not have is not an error: the same workflow is shared by machines
+// with different plugins installed.
+func parseModels(entries conf.Entries) (map[string]string, error) {
+	models := map[string]string{}
+	for _, entry := range entries {
+		key := AnyHarness
+		if entry.Key != "model" {
+			name, ok := strings.CutPrefix(entry.Key, "model.")
+			if !ok {
+				continue
+			}
+			if name == "" || name == AnyHarness {
+				return nil, fmt.Errorf("%q names no harness; write model.<harness>, or plain model for any", entry.Key)
+			}
+			key = name
+		}
+		if _, repeated := models[key]; !repeated {
+			models[key] = entry.Value
+		}
+	}
+	return models, nil
+}
+
+// inheritModels folds the workflow's models under a task's own.
+//
+// Anything the task says beats anything the workflow says, so a task with a
+// plain `model` inherits nothing: it has already answered for every harness.
+func inheritModels(workflow, task map[string]string) map[string]string {
+	if _, ok := task[AnyHarness]; ok {
+		return task
+	}
+	merged := map[string]string{}
+	for key, value := range workflow {
+		merged[key] = value
+	}
+	for key, value := range task {
+		merged[key] = value
+	}
+	return merged
 }
 
 // ValidProgress reports whether value is in the declared vocabulary.
@@ -193,7 +284,8 @@ type Workflow struct {
 	DirectorPromptPath string
 	DirectorPrompt     string
 
-	Harness     string // default placement for tasks that do not pin one
+	Harness     string            // default placement for tasks that do not pin one
+	Models      map[string]string // default models, in the same form as Task.Models
 	Tasks       map[string]Task
 	Permissions map[string]Permission
 }
@@ -263,6 +355,12 @@ func LoadWorkflow(path string) (*Workflow, error) {
 		Permissions: map[string]Permission{},
 	}
 
+	models, err := parseModels(file.Global)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	workflow.Models = models
+
 	dir := filepath.Dir(path)
 
 	if ref := file.Global.Get("director_prompt"); ref != "" {
@@ -293,6 +391,7 @@ func LoadWorkflow(path string) (*Workflow, error) {
 		if err != nil {
 			return nil, err
 		}
+		task.Models = inheritModels(workflow.Models, task.Models)
 		workflow.Tasks[task.Name] = task
 	}
 
@@ -321,6 +420,10 @@ func loadTask(path, dir string, section conf.Section) (Task, error) {
 		return Task{}, fmt.Errorf("%s: [%s]: %w", path, section.Name, err)
 	}
 	task.ReportOn = contract
+
+	if task.Models, err = parseModels(entries); err != nil {
+		return Task{}, fmt.Errorf("%s: [%s]: %w", path, section.Name, err)
+	}
 
 	if raw := entries.Get("stall_after"); raw != "" {
 		stall, err := time.ParseDuration(raw)

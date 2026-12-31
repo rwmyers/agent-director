@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"text/tabwriter"
 
@@ -864,6 +865,26 @@ func newWorkflowsCmd() *cobra.Command {
 	}
 }
 
+// describeModels renders a task's models, naming the harness for each one that
+// is specific to a harness.
+func describeModels(models map[string]string) string {
+	if len(models) == 0 {
+		return "-"
+	}
+	parts := make([]string, 0, len(models))
+	for name, model := range models {
+		if model == "" {
+			model = "(default)"
+		}
+		if name != director.AnyHarness {
+			model = name + "=" + model
+		}
+		parts = append(parts, model)
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, ", ")
+}
+
 func newTasksCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "tasks [name]",
@@ -891,6 +912,9 @@ func newTasksCmd() *cobra.Command {
 				fmt.Printf("task:        %s\n", task.Name)
 				fmt.Printf("description: %s\n", task.Description)
 				fmt.Printf("permissions: %s (%s)\n", permission.Name, harness.JoinCapabilities(permission.Allow))
+				if len(task.Models) > 0 {
+					fmt.Printf("model:       %s\n", describeModels(task.Models))
+				}
 				fmt.Printf("progress:    %s\n", strings.Join(task.Progress, " -> "))
 				fmt.Printf("terminal:    %s\n", task.Terminal)
 				fmt.Printf("report_on:   %s\n", task.ReportOn)
@@ -909,13 +933,24 @@ func newTasksCmd() *cobra.Command {
 				return emit(tasks)
 			}
 			out := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-			if err := writeRow(out, "TASK\tPERMISSIONS\tPROGRESS\tDESCRIPTION"+"\n"); err != nil {
+			// As in status, no model column until a workflow names a model.
+			var models bool
+			for _, task := range workflow.Tasks {
+				models = models || len(task.Models) > 0
+			}
+			modelCell := func(value string) string {
+				if !models {
+					return ""
+				}
+				return value + "\t"
+			}
+			if err := writeRow(out, "TASK\tPERMISSIONS\t%sPROGRESS\tDESCRIPTION\n", modelCell("MODEL")); err != nil {
 				return err
 			}
 			for _, name := range workflow.TaskNames() {
 				task := workflow.Tasks[name]
-				_ = writeRow(out, "%s\t%s\t%s\t%s\n", task.Name, task.Permission,
-					strings.Join(task.Progress, ","), task.Description)
+				_ = writeRow(out, "%s\t%s\t%s%s\t%s\n", task.Name, task.Permission,
+					modelCell(describeModels(task.Models)), strings.Join(task.Progress, ","), task.Description)
 			}
 			return out.Flush()
 		},
@@ -1003,6 +1038,9 @@ targets.`,
 				// is what explains an entry in this table that `director
 				// setup` will not accept.
 				Display bool `json:"display"`
+				// Models says a task's model can be honoured here. A spawn that
+				// chooses one is refused where it cannot.
+				Models bool `json:"models"`
 			}
 			var rows []row
 			for _, name := range harness.Names() {
@@ -1015,17 +1053,17 @@ targets.`,
 				for _, capability := range adapter.Enforceable() {
 					enforceable = append(enforceable, string(capability))
 				}
-				rows = append(rows, row{name, enforceable, caps.Read, caps.Resume, harness.Displays(adapter)})
+				rows = append(rows, row{name, enforceable, caps.Read, caps.Resume, harness.Displays(adapter), caps.Models})
 			}
 			if opts.asJSON {
 				return emit(rows)
 			}
 			out := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-			if err := writeRow(out, "HARNESS\tREAD\tRESUME\tDISPLAY\tCAN CONTROL"+"\n"); err != nil {
+			if err := writeRow(out, "HARNESS\tREAD\tRESUME\tDISPLAY\tMODELS\tCAN CONTROL"+"\n"); err != nil {
 				return err
 			}
 			for _, r := range rows {
-				_ = writeRow(out, "%s\t%t\t%t\t%t\t%s\n", r.Name, r.Read, r.Resume, r.Display, strings.Join(r.Enforceable, ","))
+				_ = writeRow(out, "%s\t%t\t%t\t%t\t%t\t%s\n", r.Name, r.Read, r.Resume, r.Display, r.Models, strings.Join(r.Enforceable, ","))
 			}
 			return out.Flush()
 		},
