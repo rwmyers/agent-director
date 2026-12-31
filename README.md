@@ -192,6 +192,9 @@ progress    = orienting, reading, drafting, delivered
 terminal    = delivered
 report_on   = progress-change, 5m
 require_final_report = true
+# optional: per harness, or plain `model` for any
+model.claude-code = opus
+model.codex       = gpt-5-codex
 ```
 
 A workflow is **data the director reads, not an engine**. It declares no
@@ -202,40 +205,6 @@ engine — encoding a flow here would mean choosing one on your behalf.
 three times: rendered into the agent's prompt at spawn (which is the only reason
 the agent knows the callback exists), used by the core as the baseline for
 lateness, and shown to the director so it knows what silence should look like.
-
-### Choosing a model per task
-
-A task can name the model it runs on, and a workflow can set a default for the
-tasks that do not:
-
-```ini
-# workflow-wide defaults, one per harness
-model.claude-code = sonnet
-model.herdr       = sonnet
-# for a director-harness-codex plugin
-model.codex       = gpt-5-codex
-
-[task.investigate]
-# the other harnesses keep the defaults above
-model.claude-code = opus
-```
-
-director does not know any provider's model names. The value is handed to the
-harness as written, so use whatever that harness accepts. `model.<harness>`
-applies only on that harness, and plain `model` applies on any. Prefer the
-per-harness form if a task might run on more than one: `--harness` and herdr
-detection can both move it, and herdr is a harness of its own here even when the
-agent in the pane is Claude Code.
-
-Anything the task sets beats the workflow, and at each level `model.<harness>`
-beats `model`. An empty value means that harness's own default, which is also
-what you get with nothing set.
-
-The model is recorded on the engagement, shown in `director status`, and kept
-when you answer, resume or fork it. A harness that cannot choose a model
-**refuses the spawn** instead of ignoring the key; `director harnesses` shows
-which ones can. If a task names models but none for the harness it landed on,
-the spawn goes ahead on the default and says so.
 
 ### Permissions fail closed
 
